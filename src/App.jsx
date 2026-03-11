@@ -1,39 +1,43 @@
-import axios from "axios";
 import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 
 function App() {
 
-  const [students, setStudents] = useState([]);
+  const [students, setStudents] = useState(() => {
+    const savedStudents = localStorage.getItem("students");
+    return savedStudents
+      ? JSON.parse(savedStudents)
+      : [
+          { id: 1, name: "Amalkrishna", email: "amal@gmail.com", age: 23 },
+          { id: 2, name: "Anson Joseph", email: "anson@gmail.com", age: 22 },
+          { id: 3, name: "Adorn Joe", email: "adorn@gmail.com", age: 23 }
+        ];
+  });
 
-  const [name, setName] = useState("")
-  const [email, setEmail] = useState("")
-  const [age, setAge] = useState("")
-  const [editId, setEditId] = useState(null)
-  const [loading,setLoading] = useState(true)
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [age, setAge] = useState("");
+  const [editId, setEditId] = useState(null);
+  const [loading, setLoading] = useState(true);
 
+  // Simulated loading
   useEffect(() => {
-    setLoading(true);
-    setTimeout(()=>{
-      axios.get("http://localhost:5000/students")
-      .then((res) => {
-        setStudents(res.data)
-        setLoading(false)
-      })
-      .catch((err) => {
-        console.log(err)
-        setLoading(false)
-      })
-    },1000)
-    
-  }, [])
+    setTimeout(() => {
+      setLoading(false);
+    }, 1000);
+  }, []);
+
+  // Save students to LocalStorage
+  useEffect(() => {
+    localStorage.setItem("students", JSON.stringify(students));
+  }, [students]);
 
   const handleEdit = (student) => {
     setName(student.name);
     setEmail(student.email);
     setAge(student.age);
     setEditId(student.id);
-  }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -46,74 +50,96 @@ function App() {
     const emailRegex = /\S+@\S+\.\S+/;
 
     if (!emailRegex.test(email)) {
-      alert("Invalid email format")
-      return
+      alert("Invalid email format");
+      return;
     }
 
     if (editId) {
 
-      const updatedStudent = { name, email, age };
-      axios.put(`http://localhost:5000/students/${editId}`, updatedStudent)
-        .then((res) => {
-          const updatedStudents = students.map((student) =>
-            student.id === editId ? res.data : student)
-          setStudents(updatedStudents);
-          setEditId(null);
-        })
+      const updatedStudents = students.map((student) =>
+        student.id === editId ? { ...student, name, email, age } : student
+      );
 
+      setStudents(updatedStudents);
+      setEditId(null);
 
     } else {
 
       const newStudent = {
+        id: Date.now(),
         name,
         email,
         age
-      }
+      };
 
-      axios.post("http://localhost:5000/students", newStudent)
-        .then((res) => {
-          setStudents([...students, res.data])
-        })
+      setStudents([...students, newStudent]);
     }
 
-    setName("")
-    setEmail("")
-    setAge("")
-  }
+    setName("");
+    setEmail("");
+    setAge("");
+  };
 
   const handleDelete = (id) => {
     if (window.confirm("Delete this Student?")) {
-      axios.delete(`http://localhost:5000/students/${id}`)
-        .then(() => {
-          setStudents(
-            students.filter((student) => student.id !== id)
-          );
-        })
-        .catch((err) => console.log(err));
+      setStudents(students.filter((student) => student.id !== id));
     }
-
   };
 
-  const downloadExcel = () =>{
-    const worksheet = XLSX.utils.json_to_sheet(students);
+  const downloadExcel = () => {
+
+    const data = students.map(({ name, email, age }) => ({
+      Name: name,
+      Email: email,
+      Age: age
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook,worksheet,"Students")
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
     XLSX.writeFile(workbook, "students.xlsx");
+  };
+
+  if (loading) {
+    return <h2 style={{ padding: "40px" }}>Loading students...</h2>;
   }
+
   return (
     <div style={{ padding: "40px" }}>
       <h1>Students Table</h1>
 
-      <button onClick={downloadExcel}>
+      <button onClick={downloadExcel} style={{ marginBottom: "20px" }}>
         Download Excel
       </button>
 
       <h2>Add Student</h2>
 
       <form onSubmit={handleSubmit} style={{ marginBottom: "20px" }}>
-        <input type="text" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} style={{ marginLeft: "10px" }} />
+        <input
+          type="text"
+          placeholder="Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+
+        <input
+          type="email"
+          placeholder="Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          style={{ marginLeft: "10px" }}
+        />
+
+        <input
+          type="number"
+          placeholder="Age"
+          value={age}
+          onChange={(e) => setAge(e.target.value)}
+          style={{ marginLeft: "10px" }}
+        />
+
         <button type="submit" style={{ marginLeft: "10px" }}>
           {editId ? "Update" : "Add"}
         </button>
@@ -137,14 +163,19 @@ function App() {
               <td>{student.age}</td>
               <td>
                 <button onClick={() => handleEdit(student)}>Edit</button>
-                <button style={{ marginLeft: "10px" }} onClick={() => handleDelete(student.id)}>Delete</button>
+
+                <button
+                  style={{ marginLeft: "10px" }}
+                  onClick={() => handleDelete(student.id)}
+                >
+                  Delete
+                </button>
               </td>
             </tr>
           ))}
         </tbody>
 
       </table>
-
     </div>
   );
 }
